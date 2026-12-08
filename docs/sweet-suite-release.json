@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "appId": "local-file-renamer",
+  "name": "Local File Renamer",
+  "downloads": [
+    {
+      "version": "1.13.0",
+      "os": "linux",
+      "arch": "x64",
+      "format": "deb",
+      "sha256": "eb406379098baafd0436a28e28c85884e39c4f12a1434eea5ec940b30254e8bc",
+      "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_Mint_amd64.deb"
+    },
+    {
+      "version": "1.13.0",
+      "os": "linux",
+      "arch": "x64",
+      "format": "tar.gz",
+      "sha256": "818ee7e7cfcb6a1368a153f4043988ec98e17c0e02aad2fd19092d2c586b0f9d",
+      "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_x64.tar.gz"
+    },
+    {
+      "version": "1.13.0",
+      "os": "macos",
+      "arch": "arm64",
+      "format": "zip",
+      "sha256": "e506970ff5ca976a819cef0537818906b8b27524c7202a08f5cedf6ec10753a9",
+      "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_macOS_Apple_Silicon.zip"
+    },
+    {
+      "version": "1.13.0",
+      "os": "windows",
+      "arch": "x64",
+      "format": "exe",
+      "sha256": "420bf03fa71a430ff42e114bb845a8ecb6888a02456d9f54c221565f39116da8",
+      "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Windows_x64.exe"
+    }
+  ]
+}
