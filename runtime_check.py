@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import platform
+import sys
 import tempfile
 import time
 import traceback
@@ -17,6 +18,17 @@ def run_checks(report_path: Path) -> None:
     report = {"version": APP_VERSION, "platform": platform.platform(), "checks": []}
     app = None
     try:
+        if getattr(sys, "frozen", False):
+            from release_metadata import binary_arch, verify_mac, verify_sidecar, verify_windows
+            executable = Path(sys.executable)
+            if platform.system() == "Darwin":
+                report["installedMetadata"] = verify_mac(executable.parent.parent.parent)
+            elif platform.system() == "Windows":
+                report["installedMetadata"] = verify_windows(executable)
+            else:
+                report["installedMetadata"] = verify_sidecar(executable.parent)
+                assert binary_arch(executable, "linux") == "x64"
+            report["checks"].append("installed-version-metadata")
         app = LocalFileRenamerApp()
         app.update_idletasks()
         for size in ("1020x620", "1120x720"):

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.0 - 2026-12-08
+
+- Use VERSION as the single canonical MAJOR.MINOR.PATCH source for app, package, and release metadata.
+- Preserve the latest Mac bundle identity, fix its installed version fields, and add native Windows executable version resources.
+- Keep the existing Linux DEB identity and ship app-version.json beside Mac and Linux executables.
+- Generate Sweet Suite's release manifest only from public packages with matching native metadata verification reports and final SHA-256 checksums.
+- Add release-time metadata, architecture, URL, checksum, and manifest validation without adding an updater or changing file-renaming behavior.
 ## 1.12 - 2026-11-16
 
 - Start NEB Artwork folder browsing in Downloads when no folder is selected; honor existing selections and output-folder parents.

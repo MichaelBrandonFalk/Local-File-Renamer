@@ -9,9 +9,10 @@ import sys
 import tarfile
 from pathlib import Path
 
+from release_metadata import VERSION, artifact_record, binary_arch, verify_sidecar, verify_windows, write_report, write_sidecar, write_windows_resource
+
 
 ROOT = Path(__file__).resolve().parent
-VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 VERSION_NAME = VERSION.replace(".", "_")
 DOWNLOADS = ROOT / "downloads"
 
@@ -90,22 +91,38 @@ def main() -> None:
         "--name", "local-file-renamer", "--hidden-import", "tkinter",
         "--add-data", f"{ROOT / 'assets' / 'local_file_renamer_icon.png'}:assets",
         "--add-data", f"{ROOT / 'assets' / 'neb-default-profile.json'}:assets",
+        "--add-data", f"{ROOT / 'VERSION'}:.",
     ]
     if system == "Windows":
-        arguments.extend(["--onefile", "--windowed", "--icon", str(ROOT / "assets" / "local_file_renamer_icon.png")])
+        resource = ROOT / "build" / "windows-version.txt"
+        write_windows_resource(resource)
+        arguments.extend(["--onefile", "--windowed", "--version-file", str(resource), "--icon", str(ROOT / "assets" / "local_file_renamer_icon.png")])
     else:
         arguments.append("--onedir")
     run(*arguments, str(ROOT / "local_file_renamer_app.py"))
     if system == "Windows":
         executable = ROOT / "dist" / "local-file-renamer.exe"
+        metadata = verify_windows(executable)
         verify(executable, system)
         release = DOWNLOADS / f"Local_File_Renamer_v{VERSION_NAME}_Windows_x64.exe"
         shutil.copy2(executable, release)
         artifacts = [release]
+        records = [artifact_record(release, "windows", "x64", "exe", metadata)]
     else:
         bundle = ROOT / "dist" / "local-file-renamer"
+        write_sidecar(bundle)
+        metadata = verify_sidecar(bundle)
+        if binary_arch(bundle / "local-file-renamer", "linux") != "x64":
+            raise RuntimeError("Linux executable must be x64")
         verify(bundle / "local-file-renamer", system)
         artifacts = package_linux(bundle)
+        deb = artifacts[1]
+        control = subprocess.check_output(["dpkg-deb", "-f", str(deb), "Package", "Version", "Architecture"], text=True)
+        fields = dict(line.split(": ", 1) for line in control.strip().splitlines())
+        if fields != {"Package": "local-file-renamer", "Version": VERSION, "Architecture": "amd64"}:
+            raise RuntimeError(f"Incorrect DEB metadata: {fields}")
+        records = [artifact_record(artifacts[0], "linux", "x64", "tar.gz", metadata),
+                   artifact_record(deb, "linux", "x64", "deb", fields)]
     checksums = []
     for path in artifacts:
         with path.open("rb") as handle:
@@ -113,6 +130,7 @@ def main() -> None:
         checksums.append(f"{digest}  {path.name}\n")
         print(f"Ready: {path}")
     (DOWNLOADS / f"SHA256SUMS-{system}.txt").write_text("".join(checksums), encoding="utf-8")
+    write_report(DOWNLOADS / f"Package_Metadata_{system}.json", records)
 
 
 if __name__ == "__main__":

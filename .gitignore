@@ -5,8 +5,10 @@ __pycache__/
 build/
 dist/
 *.spec
+!local_file_renamer_mac.spec
 downloads/*.zip
 downloads/*.exe
 downloads/*.deb
 downloads/*.tar.gz
 downloads/SHA256SUMS*.txt
+downloads/Package_Metadata*.json

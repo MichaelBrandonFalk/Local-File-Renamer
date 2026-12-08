@@ -38,4 +38,6 @@ xcrun stapler staple "$APP_PATH"
 
 COPYFILE_DISABLE=1 ditto -c -k --norsrc --noextattr --keepParent "$APP_PATH" "$ZIP_PATH"
 
+"${PYTHON_BIN:-python3}" "$PROJECT_DIR/release_metadata.py" mac-report "$APP_PATH" --artifact "$ZIP_PATH" --report "$PROJECT_DIR/downloads/Package_Metadata_macOS.json"
+(cd "$PROJECT_DIR/downloads" && shasum -a 256 "$ZIP_NAME" > SHA256SUMS-macOS.txt)
 echo "Notarized package complete: $ZIP_PATH"

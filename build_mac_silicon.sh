@@ -20,22 +20,20 @@ fi
 
 cd "$PROJECT_DIR"
 
-"$PYINSTALLER_BIN" \
-  --noconfirm \
-  --clean \
-  --windowed \
-  --target-architecture arm64 \
-  --name "$APP_NAME" \
-  --icon "$PROJECT_DIR/assets/local_file_renamer.icns" \
-  --hidden-import tkinter \
-  --add-data "$PROJECT_DIR/assets/local_file_renamer_icon.png:assets" \
-  --add-data "$PROJECT_DIR/assets/neb-default-profile.json:assets" \
-  local_file_renamer_app.py
+PYTHON_BIN="${PYTHON_BIN:-$(dirname "$PYINSTALLER_BIN")/python}"
+"$PYTHON_BIN" -m PyInstaller --noconfirm --clean "$PROJECT_DIR/local_file_renamer_mac.spec"
+APP_PATH="$PROJECT_DIR/dist/$APP_NAME.app"
+"$PYTHON_BIN" release_metadata.py sidecar "$APP_PATH/Contents/MacOS"
+codesign --force --deep --sign - "$APP_PATH"
+codesign --verify --deep --strict "$APP_PATH"
+"$PYTHON_BIN" release_metadata.py verify-mac "$APP_PATH"
+"$APP_PATH/Contents/MacOS/$APP_NAME" --self-test "$PROJECT_DIR/build/package-check-macOS.json"
 
 mkdir -p "$PROJECT_DIR/downloads"
 find "$PROJECT_DIR/dist/$APP_NAME.app" -name '._*' -type f -delete
 COPYFILE_DISABLE=1 ditto -c -k --norsrc --noextattr --keepParent "$PROJECT_DIR/dist/$APP_NAME.app" "$PROJECT_DIR/downloads/$ZIP_NAME"
 (cd "$PROJECT_DIR/downloads" && shasum -a 256 "$ZIP_NAME" > SHA256SUMS-macOS.txt)
+"$PYTHON_BIN" release_metadata.py mac-report "$APP_PATH" --artifact "$PROJECT_DIR/downloads/$ZIP_NAME" --report "$PROJECT_DIR/downloads/Package_Metadata_macOS.json"
 
 echo "Build complete: $PROJECT_DIR/dist/$APP_NAME.app"
 echo "Package complete: $PROJECT_DIR/downloads/$ZIP_NAME"

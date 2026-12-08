@@ -110,3 +110,4 @@ jobs:
           apt-get install -y ./packages/*Linux_Mint_amd64.deb
           xvfb-run -a /opt/local-file-renamer/local-file-renamer --self-test /tmp/mint-installed-check.json
           cat /tmp/mint-installed-check.json
+          test "$(dpkg-query -W -f='${Version}' local-file-renamer)" = "$(dpkg-deb -f packages/*Linux_Mint_amd64.deb Version)"
