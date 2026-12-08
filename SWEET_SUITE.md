@@ -33,3 +33,10 @@ Legacy Windows downloads (v1.6 onward) use `Local_File_Renamer_v1_N_Windows_x64.
 5. Check the workflow and live manifest URL. On failure the prior manifest remains unchanged. The generator retains the latest verified record per OS/architecture/format/edition, so one platform can release independently; equal-version byte/URL changes and downgrades are refused.
 
 Sweet Suite's manifest reader belongs in Sweet Suite's repository. No updater, background monitor, installer registration, or dependency on Sweet Suite was added to Local File Renamer.
+
+## 1.13.0 Verification
+
+- macOS arm64: built on Apple Silicon macOS 26.4; tested the built bundle and an independently extracted final ZIP. Both passed installed plist/sidecar/architecture verification and the complete packaged-app self-test. Code signature is ad-hoc, not Apple notarized; older macOS versions were not tested in this integration.
+- Windows x64: built/tested on the Windows Server 2022 native GitHub runner. PowerShell VersionInfo verified ProductVersion/FileVersion `1.13.0`, ProductName `Local File Renamer`, OriginalFilename `local-file-renamer.exe`; actual PE machine type was x64. Packaged-app runtime tests passed. No installer registry was created or tested because this is a portable executable.
+- Linux x64: built/tested on Ubuntu 22.04 (glibc 2.35). ELF machine type, adjacent sidecar, and DEB control metadata were verified. Mint 21.3 and Mint 22 containers each extracted and ran the final portable archive, installed and ran the DEB, and compared the installed dpkg Version with the DEB Version. UI checks used a virtual display, not a physical Mint desktop.
+- All 95 unit tests passed. The release manifest workflow downloaded all four public installer files and compared computed SHA-256 values to the native metadata reports and GitHub asset digests before committing the manifest. Existing v1.12 installers were not replaced.

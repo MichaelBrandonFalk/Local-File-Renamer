@@ -1,15 +1,17 @@
 # Local File Renamer
 
+Sweet Suite integration: the public [release manifest](https://michaelbrandonfalk.github.io/Local-File-Renamer/sweet-suite-release.json) contains verified per-platform versions, direct download URLs, and final-file SHA-256 checksums. See [SWEET_SUITE.md](SWEET_SUITE.md) for installed identities, portable layouts, legacy aliases, and release verification. Local File Renamer does not install Sweet Suite or run its own updater.
+
 Local File Renamer is a desktop app for Windows, Linux Mint, and macOS. Build a CSV or spreadsheet rename plan from a local folder, then rename the files in place or save renamed copies in a separate folder.
 
 ## Download
 
-Download v1.12 from the public releases page:
+Download v1.13.0 from the public releases page:
 
-- [Windows x64 executable](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.12/Local_File_Renamer_v1_12_Windows_x64.exe)
-- [Linux Mint amd64 installer](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.12/Local_File_Renamer_v1_12_Linux_Mint_amd64.deb)
-- [Linux x64 portable archive](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.12/Local_File_Renamer_v1_12_Linux_x64.tar.gz)
-- [macOS Apple Silicon ZIP](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.12/Local_File_Renamer_v1_12_macOS_Apple_Silicon.zip)
+- [Windows x64 executable](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Windows_x64.exe)
+- [Linux Mint amd64 installer](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_Mint_amd64.deb)
+- [Linux x64 portable archive](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_x64.tar.gz)
+- [macOS Apple Silicon ZIP](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_macOS_Apple_Silicon.zip)
 
 ## Compatibility
 
