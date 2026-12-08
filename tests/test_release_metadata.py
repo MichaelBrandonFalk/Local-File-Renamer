@@ -123,6 +123,11 @@ class ReleaseMetadataTests(unittest.TestCase):
                 generate([f"v{VERSION}"], output)
         self.assertEqual(output.read_bytes(), before)
 
+        with patch("generate_sweet_suite_release.subprocess.check_output", return_value=json.dumps({"isDraft": False, "tagName": f"v{VERSION}", "assets": []})):
+            with self.assertRaises(ValueError):
+                generate([f"v{VERSION}"], output)
+        self.assertEqual(output.read_bytes(), before)
+
     def test_public_byte_checks_gate_atomic_manifest_publication(self):
         record = self.record()
         metadata = {"ProductName": APP_NAME, "ProductVersion": VERSION, "FileVersion": VERSION,
@@ -150,7 +155,3 @@ class ReleaseMetadataTests(unittest.TestCase):
             document = generate([f"v{VERSION}"], output)
         self.assertEqual(document["downloads"], [record])
         self.assertEqual(json.loads(output.read_text()), document)
-        with patch("generate_sweet_suite_release.subprocess.check_output", return_value=json.dumps({"isDraft": False, "tagName": f"v{VERSION}", "assets": []})):
-            with self.assertRaises(ValueError):
-                generate([f"v{VERSION}"], output)
-        self.assertEqual(output.read_bytes(), before)
