@@ -9,6 +9,7 @@ import plistlib
 import re
 import struct
 import subprocess
+import tempfile
 from pathlib import Path
 
 APP_ID = "local-file-renamer"
@@ -91,7 +92,7 @@ def verify_mac(bundle: Path) -> dict:
     executable = bundle / "Contents" / "MacOS" / info["CFBundleExecutable"]
     if binary_arch(executable, "macos") != "arm64":
         raise ValueError("Mac release must be arm64")
-    verify_sidecar(executable.parent)
+    verify_sidecar(bundle / "Contents" / "Resources")
     return {**expected, "displayName": info["CFBundleDisplayName"], "arch": "arm64"}
 
 
@@ -148,6 +149,11 @@ def main() -> None:
         if args.operation == "mac-report":
             if not args.artifact or not args.report:
                 parser.error("mac-report requires --artifact and --report")
+            with tempfile.TemporaryDirectory(prefix="renamer-zip-check-") as directory:
+                subprocess.run(["ditto", "-x", "-k", str(args.artifact), directory], check=True)
+                extracted = Path(directory) / args.path.name
+                subprocess.run(["codesign", "--verify", "--deep", "--strict", str(extracted)], check=True)
+                metadata = verify_mac(extracted)
             write_report(args.report, [artifact_record(args.artifact, "macos", "arm64", "zip", metadata)])
 
 

@@ -46,7 +46,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         binary_dir.mkdir(parents=True)
         binary = binary_dir / "test"
         binary.write_bytes(struct.pack("<II", 0xFEEDFACF, 0x0100000C) + b"\0" * 56)
-        write_sidecar(binary_dir)
+        write_sidecar(bundle / "Contents" / "Resources")
         info = {"CFBundleIdentifier": MAC_BUNDLE_ID, "CFBundleShortVersionString": VERSION,
                 "CFBundleVersion": VERSION, "CFBundleExecutable": "test", "CFBundleDisplayName": APP_NAME}
         plist = bundle / "Contents" / "Info.plist"
