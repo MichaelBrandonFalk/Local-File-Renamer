@@ -20,12 +20,12 @@
       "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_x64.tar.gz"
     },
     {
-      "version": "1.13.0",
+      "version": "1.13.1",
       "os": "macos",
       "arch": "arm64",
       "format": "zip",
-      "sha256": "e506970ff5ca976a819cef0537818906b8b27524c7202a08f5cedf6ec10753a9",
-      "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_macOS_Apple_Silicon.zip"
+      "sha256": "3a31834f72da12e2287b228f27648ecd183270ddc35d4185c2750ab146d3b656",
+      "url": "https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.1/Local_File_Renamer_v1_13_1_macOS_Apple_Silicon.zip"
     },
     {
       "version": "1.13.0",
