@@ -6,12 +6,12 @@ Local File Renamer is a desktop app for Windows, Linux Mint, and macOS. Build a 
 
 ## Download
 
-Download v1.13.0 from the public releases page:
+Download the current builds from the public releases page. The Mac build is 1.13.1, and Windows and Linux are 1.13.0.
 
 - [Windows x64 executable](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Windows_x64.exe)
 - [Linux Mint amd64 installer](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_Mint_amd64.deb)
 - [Linux x64 portable archive](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_x64.tar.gz)
-- [macOS Apple Silicon ZIP](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_macOS_Apple_Silicon.zip)
+- [macOS Apple Silicon ZIP](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.1/Local_File_Renamer_v1_13_1_macOS_Apple_Silicon.zip)
 
 ## Compatibility
 
