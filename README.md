@@ -8,10 +8,10 @@ Local File Renamer is a desktop app for Windows, Linux Mint, and macOS. Build a 
 
 Download the current builds from the public releases page. The Mac build is 1.13.1, and Windows and Linux are 1.13.0.
 
-- [Windows x64 executable](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Windows_x64.exe)
-- [Linux Mint amd64 installer](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_Mint_amd64.deb)
-- [Linux x64 portable archive](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.0/Local_File_Renamer_v1_13_0_Linux_x64.tar.gz)
-- [macOS Apple Silicon ZIP](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.13.1/Local_File_Renamer_v1_13_1_macOS_Apple_Silicon.zip)
+- [Windows x64 executable](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.14.0/Local_File_Renamer_v1_14_0_Windows_x64.exe)
+- [Linux Mint amd64 installer](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.14.0/Local_File_Renamer_v1_14_0_Linux_Mint_amd64.deb)
+- [Linux x64 portable archive](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.14.0/Local_File_Renamer_v1_14_0_Linux_x64.tar.gz)
+- [macOS Apple Silicon ZIP](https://github.com/MichaelBrandonFalk/Local-File-Renamer/releases/download/v1.14.0/Local_File_Renamer_v1_14_0_macOS_Apple_Silicon.zip)
 
 ## Compatibility
 
@@ -72,9 +72,9 @@ Browse starts in Downloads when no folder is selected. Existing folder selection
 4. For Episode, season and episode are detected from filenames; `S1` / `Season 1` folders can supply the season. Optional episode lists or ranges filter the set, for example `1-12, 15`. Each episode can have its own output folder. Missing selected episodes are reported.
 5. Build the preview, review required matches, missing art, and excluded extras, then click `Copy & Rename`. When several sources match the same required output, select the intended source and click `Use Selected Match`. No version is chosen automatically.
 
-`Required art only` defaults to enabled. Turning it off normalizes the artwork sizes allowed for the selected type. `Group by type / episode` controls output subfolders. Copies default to a fresh folder in Downloads, with an editable output path. A separate `neb_artwork_results.csv` records copied paths, missing requirements, conflicts, and exclusions.
+`Required art only` defaults to enabled. Turning it off normalizes the artwork sizes allowed for the selected type. `Group by type / season / episode` controls output subfolders. Copies default to a fresh folder in Downloads, with an editable output path. A separate `neb_artwork_results.csv` records copied paths, missing requirements, conflicts, and exclusions.
 
-To reuse the same artwork across multiple episodes, enable `Reuse shared artwork for selected episodes` and enter a list such as `1,2,3` or a range such as `1-18`. Each selected episode receives its own correctly named copies, even if the source files already contain an episode label such as `e01` or `e01-e26`. This applies to Episode, Podcast Episodes, and other episode-based art types. With reuse enabled, the Episode(s) input controls output episodes; the source episode/range label is treated as a template label. Season and language filters still apply. Multiple matching sources remain conflicts requiring explicit selection. With reuse off (the default), numbered source files remain assigned to their own episode; range-labelled sources prompt you to enable reuse rather than guessing.
+To reuse the same artwork across multiple episodes, enable `Reuse shared artwork for selected episodes` and enter a list such as `1,2,3` or a range such as `1-18`. Each selected episode receives its own correctly named copies, even if the source files already contain an episode label such as `e01` or `e01-e26`. This applies to Episode, Podcast Episodes, and other episode-based art types. With reuse enabled, the Episode(s) input controls output episodes; the source episode/range label is treated as a template label. Language filters still apply; source season filtering remains unless season reuse is explicitly enabled. Multiple matching sources remain conflicts requiring explicit selection. With reuse off (the default), numbered source files remain assigned to their own episode; range-labelled sources prompt you to enable reuse rather than guessing.
 
 NEB Standard is refreshed from [NEB's generated default-profile feed](https://michaelbrandonfalk.github.io/NameEverythingBetter/default-profile.json) before building a preview and again before copying. If the default rules changed after preview, copying is blocked until a new preview is built. A network or unsupported-profile error stops the NEB operation; it does not silently use old rules. Cached/bundled definitions only provide initial form choices. Normal spreadsheet-based renaming remains available offline.
 
