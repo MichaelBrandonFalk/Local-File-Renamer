@@ -108,6 +108,28 @@ class FolderExportTests(unittest.TestCase):
 
 
 class CopyModeTests(unittest.TestCase):
+    def test_loading_multiple_destinations_automatically_enables_copy_mode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "plan.csv"
+            import csv
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                csv.writer(handle).writerows([["folder_location", "current_name", "desired_name", "desired_name_2"], [temporary, "old.jpg", "season1.jpg", "season2.jpg"]])
+            app = SimpleNamespace(plan_var=Mock(get=Mock(return_value=str(path))), copy_mode_var=Mock(), update_output_controls=Mock(), refresh_table=Mock(), set_status=Mock())
+            with patch("local_file_renamer_app.messagebox.showerror") as error:
+                LocalFileRenamerApp.load_plan(app)
+            error.assert_not_called()
+            self.assertEqual(len(app.rows), 2)
+            app.copy_mode_var.set.assert_called_once_with(True)
+            app.update_output_controls.assert_called_once()
+
+    def test_multi_destination_plan_cannot_be_run_in_original_rename_mode(self):
+        app = SimpleNamespace(rows=[RenameRow("/source", "old.jpg", "one.jpg"), RenameRow("/source", "old.jpg", "two.jpg")], copy_mode_var=Mock(get=Mock(return_value=False)))
+        with patch("local_file_renamer_app.messagebox.showerror") as error, patch("local_file_renamer_app.messagebox.askyesno") as confirm, patch("local_file_renamer_app.rename_rows") as rename:
+            LocalFileRenamerApp._execute_renames(app)
+        self.assertIn("Rename copies", error.call_args.args[1])
+        confirm.assert_not_called()
+        rename.assert_not_called()
+
     def test_enabling_copy_mode_sets_default_and_exposes_destination(self):
         app = SimpleNamespace(
             copy_mode_var=Mock(get=Mock(return_value=True)),

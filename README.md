@@ -54,6 +54,14 @@ Folder names can contain significant trailing spaces on macOS and Linux. Use `Br
 
 ## NEB Artwork
 
+### Multiple Copies and Seasons
+
+Manual CSV and Excel plans can add `desired_name_2`, `desired_name_3`, and further numbered destination columns alongside `desired_name`. Numbered-only headers starting with `desired_name_1` are also supported. Every nonblank destination becomes a separate preview row and copy; blank destination cells are skipped. Headers must be unique. A plan with multiple destinations for the same original automatically enables `Rename copies` and cannot run in rename-in-place mode. Copy results use one ordinary result row per output, and the original wide plan remains unchanged.
+
+In NEB Artwork, enable `Reuse shared artwork for selected seasons` and enter a season list (`1,3,5`) or range (`1-5` or `s01-s05`) to reuse a season's artwork for those seasons. Duplicate matching sources still need explicit selection. With reuse off, a season range filters each source to its own season and reports missing selections. Season and episode reuse can be combined when deliberately sharing images across both axes.
+
+With grouping enabled, standard episode delivery folders are now `s01/e01`, `s01/e02`, `s02/e01`, etc.; yearly episode types use a year parent such as `s2026/e01`. Actual filenames still contain the season and episode according to NEB. Standalone season-art deliveries use `s01`, `s02`, etc. Combined Series + Season retains its existing `Series` and `Season NN` folders. Turn grouping off for flat output.
+
 Open `NEB Artwork` to build a delivery set directly from downloaded artwork, without spreadsheet replacements or lookups.
 
 Browse starts in Downloads when no folder is selected. Existing folder selections are honored; an output folder that does not yet exist opens its existing parent. Enable `Include subfolders` to scan artwork grouped into resolution folders. Both source orders (`_eng_bg_` and `_bg_eng_`) are recognized; output names always follow the current NEB recipe. Incorrect aspect-ratio labels are flagged, not silently repaired. Standard Episode deliveries and Podcast Episodes have different required variants; consult the live profile for the selected type.

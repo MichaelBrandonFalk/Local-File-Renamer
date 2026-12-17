@@ -114,6 +114,7 @@ def run_checks(report_path: Path) -> None:
             profile = read_profile()
             dialog = NEBArtworkDialog(app, profile=profile, auto_refresh=False)
             assert not dialog.reuse_shared_art.get()
+            assert not dialog.reuse_shared_seasons.get()
             dialog.geometry("760x600")
             for type_name in (*profile.types, "Series + Season"):
                 dialog.selected_type.set(type_name)
@@ -208,6 +209,34 @@ def run_checks(report_path: Path) -> None:
             assert len(list(nested.rglob("*.jpg"))) == 75
             assert all(path.read_bytes() == content for path in nested_output.rglob("*.jpg"))
             report["checks"].append("neb-nested-resolution-folders-reversed-tokens-and-ratio-warnings")
+            assert (destination / "s01" / "e01").is_dir()
+            assert not (destination / "s01_e01").exists()
+            seasonal = root / "season-source"
+            seasonal.mkdir()
+            for variant in profile.types["Season Placeholder"]["variants"]:
+                filename = profile.filename("Season Placeholder", {"title": "Show", "season": "1", "language": "English"}, variant)
+                (seasonal / filename).write_bytes(content)
+            seasons_plan = build_artwork_plan(str(seasonal), profile, "Season Placeholder", {"title": "Show", "season": "1-5", "language": "English"}, reuse_shared_seasons=True)
+            seasons_output = root / "season-copies"
+            copy_artwork_plan(seasons_plan, seasons_plan.rows, str(seasons_output))
+            expected = len(profile.types["Season Placeholder"]["variants"])
+            for season in range(1, 6):
+                assert len(list((seasons_output / f"s{season:02d}").glob("*"))) == expected
+            assert len(list(seasonal.iterdir())) == expected
+            report["checks"].extend(["neb-shared-season-art-five-seasons", "neb-season-parent-episode-child-folders"])
+            multi_plan = root / "multiple-destinations.csv"
+            import csv
+            with multi_plan.open("w", newline="", encoding="utf-8") as handle:
+                csv.writer(handle).writerows([["folder_location", "current_name", "desired_name", "desired_name_2"], [str(seasonal), next(seasonal.iterdir()).name, "first.jpg", "second.jpg"]])
+            app.plan_var.set(str(multi_plan))
+            app.copy_mode_var.set(False)
+            app.load_plan()
+            assert app.copy_mode_var.get()
+            assert len(app.rows) == 2
+            from local_file_renamer_core import copy_rows
+            results = copy_rows(app.rows, str(root / "multi-copies"))
+            assert all(row.status.startswith("Copied:") for row in results)
+            report["checks"].append("multi-destination-plan-load-and-copy")
         report["success"] = True
     except Exception:
         report["success"] = False

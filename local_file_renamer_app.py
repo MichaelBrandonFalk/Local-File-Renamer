@@ -14,6 +14,7 @@ from local_file_renamer_core import (
     default_copy_output_folder,
     load_rename_plan,
     rename_rows,
+    requires_copy_mode,
     scan_folder,
     write_copy_results,
     write_rename_plan,
@@ -346,6 +347,9 @@ class LocalFileRenamerApp(tk.Tk):
         try:
             self.rows = load_rename_plan(plan_path)
             self.neb_plan = None
+            if requires_copy_mode(self.rows):
+                self.copy_mode_var.set(True)
+                self.update_output_controls()
             if hasattr(self, "neb_match_button"):
                 self.neb_match_button.configure(state=tk.DISABLED)
             self.refresh_table()
@@ -402,6 +406,9 @@ class LocalFileRenamerApp(tk.Tk):
             return
 
         copy_mode = self.copy_mode_var.get()
+        if not copy_mode and (getattr(self, "neb_plan", None) is not None or requires_copy_mode(self.rows)):
+            messagebox.showerror(APP_NAME, "This plan requires Rename copies. Original files must stay in place.")
+            return
         output_folder = ""
         if copy_mode:
             output_folder = self.output_folder_var.get()

@@ -10,10 +10,97 @@ from local_file_renamer_app import LocalFileRenamerApp
 from local_file_renamer_core import RenameRow
 from neb_artwork_ui import NEBArtworkDialog
 from neb_artwork import parse_art_file
+from neb_artwork import season_selection
 from neb_artwork import COMBINED_TYPE, NEBError, NEBProfile, build_artwork_plan, copy_artwork_plan, episode_selection, fetch_current_profile, read_profile
 
 
 class NEBArtworkTests(unittest.TestCase):
+    def test_shared_season_art_accepts_lists_and_ranges_and_copies_required_sets(self):
+        kind = "Season Placeholder"
+        variants = self.profile.types[kind]["variants"]
+        for variant in variants:
+            self.put(self.profile.filename(kind, {"title": "Show", "season": "1", "language": "English"}, variant))
+        originals = {path.name: path.read_bytes() for path in self.source.iterdir()}
+        for selection in ("1-5", "s01-s05", "1,2,3,4,5"):
+            with self.subTest(selection=selection):
+                plan = build_artwork_plan(str(self.source), self.profile, kind, {"title": "New Title", "season": selection, "language": "English"}, reuse_shared_seasons=True)
+                self.assertEqual(len(plan.requirements), 5 * len(variants))
+                self.assertTrue(all(len(item.rows) == 1 for item in plan.requirements))
+                self.assertEqual({item.destination for item in plan.requirements}, {f"s{number:02d}" for number in range(1, 6)})
+        copy_artwork_plan(plan, plan.rows, str(self.output))
+        for number in range(1, 6):
+            paths = list((self.output / f"s{number:02d}").iterdir())
+            self.assertEqual(len(paths), len(variants))
+            self.assertTrue(all(path.name.startswith(f"new_title_s{number:02d}_eng_") for path in paths))
+        self.assertEqual({path.name: path.read_bytes() for path in self.source.iterdir()}, originals)
+
+    def test_season_reuse_can_target_different_seasons_and_keep_flat_output(self):
+        self.put("Show_s01_eng_bg_16x9_3840x2160.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, "Season Placeholder", {"title": "Show", "season": "3-4", "language": "English"}, reuse_shared_seasons=True, group_output=False)
+        self.assertEqual({item.destination for item in plan.requirements}, {""})
+        self.assertEqual({row.desired_name for row in plan.rows if row.desired_name}, {f"show_s{season:02d}_eng_bg_16x9_3840x2160.jpg" for season in (3, 4)})
+
+    def test_normal_season_ranges_filter_own_sources_and_report_absent_seasons(self):
+        self.put("Show_s01_eng_bg_16x9_3840x2160.jpg")
+        self.put("Show_s02_eng_bg_16x9_3840x2160.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, "Season Placeholder", {"season": "1-3", "language": "English"})
+        self.assertEqual(sum(bool(row.desired_name) for row in plan.rows), 2)
+        self.assertTrue(all(not item.rows for item in plan.requirements if item.destination == "s03"))
+
+    def test_combined_series_and_multiple_seasons_does_not_duplicate_series_delivery(self):
+        self.put("Show_eng_bg_16x9_3840x2160.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, COMBINED_TYPE, {"title": "Show", "season": "1-3", "language": "English"}, reuse_shared_seasons=True)
+        ready = [row for row in plan.rows if row.desired_name]
+        self.assertEqual(len(ready), 4)
+        self.assertEqual({item.destination for item in plan.requirements}, {"Series", "Season 01", "Season 02", "Season 03"})
+
+    def test_both_reuse_axes_create_season_parent_and_episode_child_folders(self):
+        for dimensions in ("3840x2160", "1920x1080"):
+            self.put(f"Show_s01_e01_eng_bg_16x9_{dimensions}.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, "Episode", {"title": "Show", "season": "2-3", "episode": "1-2", "language": "English"}, reuse_shared_art=True, reuse_shared_seasons=True)
+        self.assertEqual(len(plan.requirements), 8)
+        self.assertTrue(all(len(item.rows) == 1 for item in plan.requirements))
+        self.assertEqual({item.destination for item in plan.requirements}, {"s02/e01", "s02/e02", "s03/e01", "s03/e02"})
+        copy_artwork_plan(plan, plan.rows, str(self.output))
+        self.assertEqual({path.name for path in self.output.iterdir()}, {"s02", "s03"})
+        for season in (2, 3):
+            self.assertEqual({path.name for path in (self.output / f"s{season:02d}").iterdir()}, {"e01", "e02"})
+            self.assertEqual(len(list((self.output / f"s{season:02d}").rglob("*.jpg"))), 4)
+
+    def test_normal_episode_sources_in_multiple_seasons_stay_in_their_own_nested_folders(self):
+        for season in (1, 2):
+            for dimensions in ("3840x2160", "1920x1080"):
+                self.put(f"Show_s{season:02d}_e01_eng_bg_16x9_{dimensions}.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, "Episode", {"title": "Show", "season": "1-2", "episode": "1", "language": "English"})
+        self.assertEqual(len(plan.requirements), 4)
+        self.assertTrue(all(len(item.rows) == 1 for item in plan.requirements))
+        self.assertEqual({item.destination for item in plan.requirements}, {"s01/e01", "s02/e01"})
+
+    def test_yearly_episode_folders_preserve_year_parent_and_episode_child(self):
+        self.put("Show_s2026_e01_eng_bg_16x9_3840x2160.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, "Original Premium Series (Yearly)", {"title": "Show", "year": "2026", "episode": "1", "language": "English"})
+        self.assertEqual({item.destination for item in plan.requirements}, {"s2026/e01"})
+
+    def test_new_season_reuse_ui_flag_reaches_planning(self):
+        value = lambda text: Mock(get=Mock(return_value=text))
+        dialog = SimpleNamespace(folder=value(str(self.source)), output=value(str(self.output)), selected_type=value("Season Placeholder"), values={"season": value("1-5"), "language": value("English")}, recursive=value(True), required_only=value(True), group_output=value(True), reuse_shared_art=value(False), reuse_shared_seasons=value(True), busy=Mock(), profile_status=Mock(), parent=Mock(), destroy=Mock(), failed=Mock())
+        with patch("neb_artwork_ui.fetch_current_profile", return_value=self.profile), patch("neb_artwork_ui.build_artwork_plan") as build, patch("neb_artwork_ui.background", side_effect=lambda owner, operation, done, failed: done(operation())):
+            NEBArtworkDialog.build_preview(dialog)
+        self.assertTrue(build.call_args.kwargs["reuse_shared_seasons"])
+        self.assertEqual(build.call_args.args[3]["season"], "1-5")
+
+    def test_duplicate_season_sources_require_selection_and_invalid_ranges_do_not_copy(self):
+        self.put("Show_s01_eng_bg_16x9_3840x2160.jpg")
+        self.put("Show_s01_eng_bg_16x9_3840x2160_V2.jpg")
+        plan = build_artwork_plan(str(self.source), self.profile, "Season Placeholder", {"season": "1-2", "language": "English"}, reuse_shared_seasons=True)
+        self.assertEqual(sum(len(item.rows) > 1 for item in plan.requirements), 2)
+        self.assertTrue(all(not row.desired_name for row in plan.rows))
+        for selection in ("0", "5-2", "1000", "one"):
+            with self.subTest(selection=selection), self.assertRaises(NEBError):
+                season_selection(selection)
+        with self.assertRaisesRegex(NEBError, "Enter the season numbers"):
+            build_artwork_plan(str(self.source), self.profile, "Season Placeholder", {"language": "English"}, reuse_shared_seasons=True)
+        self.assertFalse(self.output.exists())
     def setUp(self):
         self.profile = read_profile()
         self.temporary = tempfile.TemporaryDirectory()
@@ -166,7 +253,7 @@ class NEBArtworkTests(unittest.TestCase):
         dialog = SimpleNamespace(
             folder=value("/example/ReviveSchool "), output=value("/example/Output "),
             selected_type=value("Series"), values={"title": value("Revive School"), "language": value("English")},
-            recursive=value(True), required_only=value(True), group_output=value(True), reuse_shared_art=value(False),
+            recursive=value(True), required_only=value(True), group_output=value(True), reuse_shared_art=value(False), reuse_shared_seasons=value(False),
             busy=Mock(), profile_status=Mock(), parent=Mock(), destroy=Mock(), failed=Mock(),
         )
         with patch("neb_artwork_ui.fetch_current_profile", return_value=self.profile), patch(
@@ -199,7 +286,7 @@ class NEBArtworkTests(unittest.TestCase):
         files = [file for file in self.output.rglob("*") if file.is_file()]
         self.assertEqual(len(files), 4)
         for episode in (1, 2):
-            self.assertEqual(len(list((self.output / f"s01_e{episode:02d}").iterdir())), 2)
+            self.assertEqual(len(list((self.output / "s01" / f"e{episode:02d}").iterdir())), 2)
         self.assertTrue(all("2560x1440" not in file.name and "_ca_" not in file.name for file in files))
         self.assertTrue(any(row.status.startswith("Excluded:") for row in plan.rows))
 
@@ -210,7 +297,7 @@ class NEBArtworkTests(unittest.TestCase):
         plan = self.plan(episode="1-3")
         self.assertEqual(sum(row.status.startswith("Missing:") for row in plan.rows), 2)
         copy_artwork_plan(plan, plan.rows, str(self.output))
-        self.assertFalse((self.output / "s01_e03").exists())
+        self.assertFalse((self.output / "s01" / "e03").exists())
 
     def test_shared_art_reuse_accepts_lists_and_ranges(self):
         for dimensions in ("3840x2160", "1920x1080"):
@@ -220,7 +307,7 @@ class NEBArtworkTests(unittest.TestCase):
                 plan = build_artwork_plan(str(self.source), self.profile, "Episode", {"title": "Show", "season": "1", "episode": selection, "language": "English"}, reuse_shared_art=True)
                 self.assertEqual(sum(bool(row.desired_name) for row in plan.rows), 24)
                 self.assertTrue(all(len(item.rows) == 1 for item in plan.requirements))
-                self.assertEqual({item.destination for item in plan.requirements}, {f"s01_e{number:02d}" for number in range(1, 13)})
+                self.assertEqual({item.destination for item in plan.requirements}, {f"s01/e{number:02d}" for number in range(1, 13)})
         copy_artwork_plan(plan, plan.rows, str(self.output))
         self.assertEqual(len(list(self.output.rglob("*.jpg"))), 24)
         self.assertEqual(len(list(self.source.iterdir())), 2)
@@ -239,7 +326,7 @@ class NEBArtworkTests(unittest.TestCase):
         plan = build_artwork_plan(str(self.source), self.profile, "Episode", {"title": "Show", "season": "1", "episode": "1-3", "language": "English"})
         self.assertEqual(sum(bool(row.desired_name) for row in plan.rows), 1)
         self.assertEqual(sum(not item.rows for item in plan.requirements), 5)
-        self.assertTrue(all(not item.rows for item in plan.requirements if item.destination != "s01_e01"))
+        self.assertTrue(all(not item.rows for item in plan.requirements if item.destination != "s01/e01"))
 
     def test_numbered_podcast_art_reuses_all_three_variants_for_eighteen_episodes(self):
         values = {"title": "revive_school", "season": "1", "language": "English"}
@@ -252,7 +339,7 @@ class NEBArtworkTests(unittest.TestCase):
                 self.assertEqual(len(plan.requirements), 54)
                 self.assertEqual(sum(bool(row.desired_name) for row in plan.rows), 54)
                 self.assertTrue(all(len(item.rows) == 1 for item in plan.requirements))
-                self.assertEqual({item.destination for item in plan.requirements}, {f"s01_e{number:02d}" for number in range(1, 19)})
+                self.assertEqual({item.destination for item in plan.requirements}, {f"s01/e{number:02d}" for number in range(1, 19)})
                 self.assertTrue(all(row.current_name in original_names for row in plan.rows))
         copy_artwork_plan(plan, plan.rows, str(self.output))
         self.assertEqual(len(list(self.output.rglob("*.jpg"))), 54)
@@ -263,7 +350,7 @@ class NEBArtworkTests(unittest.TestCase):
         self.put("Show_s01_e01_eng_bg_16x9_3840x2160.jpg")
         plan = build_artwork_plan(str(self.source), self.profile, "Episode", {"title": "Show", "season": "1", "episode": "7-8", "language": "English"}, reuse_shared_art=True)
         self.assertEqual({row.desired_name for row in plan.rows if row.desired_name}, {f"show_s01_e{number:02d}_eng_bg_16x9_3840x2160.jpg" for number in (7, 8)})
-        self.assertEqual({item.destination for item in plan.requirements}, {"s01_e07", "s01_e08"})
+        self.assertEqual({item.destination for item in plan.requirements}, {"s01/e07", "s01/e08"})
 
     def test_range_labelled_templates_work_for_every_episode_based_art_type(self):
         for type_name in self.profile.types:
@@ -342,7 +429,7 @@ class NEBArtworkTests(unittest.TestCase):
         chosen = next(row for row in conflicts if row.current_name == alternate)
         self.assertTrue(plan.choose_match(chosen))
         copy_artwork_plan(plan, plan.rows, str(self.output))
-        self.assertEqual((self.output / "s01_e01" / original.lower()).read_bytes(), b"chosen version")
+        self.assertEqual((self.output / "s01" / "e01" / original.lower()).read_bytes(), b"chosen version")
         self.assertEqual((self.source / original).read_bytes(), b"old version")
 
     def test_removed_rows_are_not_copied(self):
@@ -426,7 +513,8 @@ class NEBArtworkTests(unittest.TestCase):
         self.put("Show_s01_e01_eng_bg_16x9_3840x2160.jpg")
         plan = self.plan()
         self.output.mkdir()
-        (self.output / "s01_e01").symlink_to(self.source, target_is_directory=True)
+        (self.output / "s01").mkdir()
+        (self.output / "s01" / "e01").symlink_to(self.source, target_is_directory=True)
         with self.assertRaises(NEBError):
             copy_artwork_plan(plan, plan.rows, str(self.output))
         self.assertEqual(len(list(self.source.iterdir())), 1)

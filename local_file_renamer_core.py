@@ -4,6 +4,7 @@ import csv
 import errno
 import ntpath
 import os
+import re
 import shlex
 import shutil
 import stat
@@ -169,10 +170,40 @@ def load_rename_csv(csv_path: str) -> List[RenameRow]:
 
     with path.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        missing = [header for header in CSV_HEADERS[:3] if header not in (reader.fieldnames or [])]
-        if missing:
-            raise RenameError(f"CSV is missing required column(s): {', '.join(missing)}")
-        return [RenameRow.from_mapping(row) for row in reader]
+        reader.fieldnames = [header.strip() for header in (reader.fieldnames or [])]
+        destinations = _plan_destinations(reader.fieldnames)
+        return [expanded for row in reader for expanded in _expand_plan_row(row, destinations)]
+
+
+def _plan_destinations(headers: list[str]) -> list[str]:
+    named = [header for header in headers if header]
+    if len(named) != len(set(named)):
+        raise RenameError("Plan columns need unique headers. Use desired_name, desired_name_2, desired_name_3, etc.")
+    missing = [header for header in CSV_HEADERS[:2] if header not in headers]
+    if missing:
+        raise RenameError(f"Plan is missing required column(s): {', '.join(missing)}")
+    destinations = [header for header in headers if header == "desired_name" or re.fullmatch(r"desired_name_[1-9][0-9]*", header)]
+    if not destinations:
+        raise RenameError("Plan is missing required column: desired_name (or numbered desired_name_1, desired_name_2, etc.).")
+    return sorted(destinations, key=lambda name: 0 if name == "desired_name" else int(name.rsplit("_", 1)[1]))
+
+
+def _expand_plan_row(mapping: dict, destinations: list[str]) -> list[RenameRow]:
+    names = [(mapping.get(column) or "").strip() for column in destinations]
+    populated = [name for name in names if name]
+    return [RenameRow.from_mapping({**mapping, "desired_name": name}) for name in populated or [""]]
+
+
+def requires_copy_mode(rows: Iterable[RenameRow]) -> bool:
+    sources = set()
+    for row in rows:
+        if not row.desired_name.strip():
+            continue
+        source = os.path.normcase(os.path.abspath(os.path.expanduser(os.path.join(row.folder_location, row.current_name))))
+        if source in sources:
+            return True
+        sources.add(source)
+    return False
 
 
 def load_rename_plan(plan_path: str) -> List[RenameRow]:
@@ -230,15 +261,13 @@ def load_rename_xlsx(xlsx_path: str) -> List[RenameRow]:
         return []
 
     headers = [cell.strip() for cell in table[0]]
-    missing = [header for header in CSV_HEADERS[:3] if header not in headers]
-    if missing:
-        raise RenameError(f"Spreadsheet is missing required column(s): {', '.join(missing)}")
+    destinations = _plan_destinations(headers)
 
     rows: List[RenameRow] = []
     for values in table[1:]:
         mapping = {header: values[index] if index < len(values) else "" for index, header in enumerate(headers)}
-        if any((mapping.get(header) or "").strip() for header in CSV_HEADERS):
-            rows.append(RenameRow.from_mapping(mapping))
+        if any((mapping.get(header) or "").strip() for header in [*CSV_HEADERS, *destinations]):
+            rows.extend(_expand_plan_row(mapping, destinations))
 
     return rows
 
@@ -265,6 +294,9 @@ def write_rename_xlsx(xlsx_path: str, rows: Iterable[RenameRow]) -> None:
 
 
 def rename_rows(rows: Iterable[RenameRow], allow_overwrite: bool = False) -> List[RenameRow]:
+    rows = list(rows)
+    if requires_copy_mode(rows):
+        raise RenameError("This plan has multiple destinations for the same source. Enable Rename copies; no originals were renamed.")
     results: List[RenameRow] = []
 
     for row in rows:

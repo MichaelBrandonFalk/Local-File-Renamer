@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0 - 2026-12-17
+
+- Load multiple copy destinations from desired_name, desired_name_2, desired_name_3, etc. in CSV or Excel plans; preview each destination separately and keep the original plan unchanged.
+- Automatically enable copy mode for multi-destination sources and block in-place renaming before any originals change.
+- Add opt-in shared season-art reuse with season lists/ranges, including multi-season episode deliveries and Series + Season sets.
+- Group episode artwork under season parents with episode-only child names, for example s01/e01, while preserving NEB filenames and optional flat output.
+- Preserve canonical package metadata and verified Sweet Suite release-manifest publication.
+
 ## 1.13.0 - 2026-12-08
 
 - Use VERSION as the single canonical MAJOR.MINOR.PATCH source for app, package, and release metadata.

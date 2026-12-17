@@ -24,10 +24,83 @@ from local_file_renamer_core import (
     write_copy_results,
     write_rename_plan,
     validate_file_name,
+    requires_copy_mode,
 )
 
 
 class LocalFileRenamerCoreTests(unittest.TestCase):
+    def test_multiple_destination_columns_in_csv_and_xlsx_make_twenty_five_copies(self):
+        from local_file_renamer_core import _xlsx_sheet_xml
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            headers = ["folder_location", "current_name", "desired_name", *[f"desired_name_{n}" for n in range(2, 6)], "status"]
+            data = []
+            for number in range(1, 6):
+                name = f"art_{number}_s01.jpg"
+                (source / name).write_bytes(f"original-{number}".encode())
+                data.append([str(source), name, *[f"art_{number}_s{season:02d}.jpg" for season in range(1, 6)], ""])
+            for suffix in (".csv", ".xlsx"):
+                with self.subTest(suffix=suffix):
+                    plan = root / f"plan{suffix}"
+                    if suffix == ".csv":
+                        with plan.open("w", newline="", encoding="utf-8") as handle:
+                            csv.writer(handle).writerows([headers, *data])
+                    else:
+                        write_rename_plan(str(plan), [])
+                        with zipfile.ZipFile(plan) as archive:
+                            parts = {name: archive.read(name) for name in archive.namelist()}
+                        parts["xl/worksheets/sheet1.xml"] = _xlsx_sheet_xml([headers, *data]).encode()
+                        with zipfile.ZipFile(plan, "w") as archive:
+                            for name, content in parts.items():
+                                archive.writestr(name, content)
+                    before = plan.read_bytes()
+                    rows = load_rename_plan(str(plan))
+                    self.assertEqual(len(rows), 25)
+                    self.assertTrue(requires_copy_mode(rows))
+                    output = root / suffix[1:]
+                    result = copy_rows(rows, str(output))
+                    self.assertTrue(all(row.status.startswith("Copied:") for row in result))
+                    self.assertEqual(len(list(output.iterdir())), 25)
+                    for number in range(1, 6):
+                        self.assertEqual((source / f"art_{number}_s01.jpg").read_bytes(), f"original-{number}".encode())
+                        for season in range(1, 6):
+                            self.assertEqual((output / f"art_{number}_s{season:02d}.jpg").read_bytes(), f"original-{number}".encode())
+                    self.assertEqual(plan.read_bytes(), before)
+                    results = write_copy_results(str(plan), str(output), result)
+                    self.assertEqual(len(load_rename_plan(str(results))), 25)
+
+    def test_numbered_only_columns_skip_blank_targets_and_sort_numerically(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plan = Path(temporary) / "plan.csv"
+            with plan.open("w", newline="", encoding="utf-8") as handle:
+                csv.writer(handle).writerows([
+                    ["folder_location", "current_name", "desired_name_10", "desired_name_2", "desired_name_1"],
+                    [temporary, "old.txt", "tenth.txt", "", "first.txt"],
+                    [temporary, "blank.txt", "", "", ""],
+                ])
+            rows = load_rename_plan(str(plan))
+            self.assertEqual([row.desired_name for row in rows], ["first.txt", "tenth.txt", ""])
+
+    def test_duplicate_plan_headers_are_rejected_instead_of_losing_targets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plan = Path(temporary) / "plan.csv"
+            with plan.open("w", newline="", encoding="utf-8") as handle:
+                csv.writer(handle).writerows([["folder_location", "current_name", "desired_name", "desired_name"], [temporary, "old.txt", "one.txt", "two.txt"]])
+            with self.assertRaisesRegex(RenameError, "unique headers"):
+                load_rename_plan(str(plan))
+
+    def test_multi_target_in_place_rename_is_blocked_before_any_file_changes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "single.txt").write_bytes(b"single")
+            (root / "shared.txt").write_bytes(b"shared")
+            rows = [RenameRow(temporary, "single.txt", "changed.txt"), RenameRow(temporary, "shared.txt", "one.txt"), RenameRow(temporary, "shared.txt", "two.txt")]
+            with self.assertRaisesRegex(RenameError, "Rename copies"):
+                rename_rows(rows)
+            self.assertEqual({path.name for path in root.iterdir()}, {"single.txt", "shared.txt"})
+
     def test_plan_formats_preserve_trailing_space_in_folder_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = str(Path(tmp) / "ReviveSchool ")

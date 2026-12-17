@@ -9,7 +9,7 @@ import sys
 import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -187,16 +187,24 @@ def fetch_current_profile(cache_path: Path | None = None) -> NEBProfile:
 
 
 def episode_selection(value: str) -> set[int]:
+    return _number_selection(value, "Episode", "e")
+
+
+def season_selection(value: str) -> set[int]:
+    return _number_selection(value, "Season", "s")
+
+
+def _number_selection(value: str, label: str, prefix: str) -> set[int]:
     result = set()
     for part in re.split(r"[,\s]+", value.strip()):
         if not part:
             continue
-        match = re.fullmatch(r"[eE]?([0-9]{1,3})(?:-[eE]?([0-9]{1,3}))?", part)
+        match = re.fullmatch(rf"{prefix}?([0-9]{{1,3}})(?:-{prefix}?([0-9]{{1,3}}))?", part, flags=re.I)
         if not match:
-            raise NEBError("Episode selection must use numbers or ranges, such as 1-12, 15.")
+            raise NEBError(f"{label} selection must use numbers or ranges, such as 1-12, 15.")
         first, last = int(match[1]), int(match[2] or match[1])
         if not 1 <= first <= last <= 999:
-            raise NEBError("Episode numbers must be between 1 and 999, in ascending ranges.")
+            raise NEBError(f"{label} numbers must be between 1 and 999, in ascending ranges.")
         result.update(range(first, last + 1))
     return result
 
@@ -319,13 +327,15 @@ class ArtworkPlan:
         return False
 
 
-def build_artwork_plan(folder: str, profile: NEBProfile, selected_type: str, values: dict, *, recursive: bool = True, required_only: bool = True, group_output: bool = True, reuse_shared_art: bool = False) -> ArtworkPlan:
+def build_artwork_plan(folder: str, profile: NEBProfile, selected_type: str, values: dict, *, recursive: bool = True, required_only: bool = True, group_output: bool = True, reuse_shared_art: bool = False, reuse_shared_seasons: bool = False) -> ArtworkPlan:
     types = profile.type_names(selected_type)
     raw_rows = scan_folder(folder, recursive)
     files = [parsed for row in raw_rows if (parsed := parse_art_file(row, profile)) is not None]
     if not files:
         raise NEBError("No supported artwork filenames were found in the source folder.")
-    wanted_episodes = episode_selection(values.get("episode", ""))
+    selected_keys = {item["key"] for name in types for item in profile.fields(name)}
+    wanted_episodes = episode_selection(values.get("episode", "")) if "episode" in selected_keys else set()
+    wanted_seasons = season_selection(values.get("season", "")) if "season" in selected_keys else set()
     requirements = []
     plan_rows = []
     consumed = set()
@@ -344,6 +354,8 @@ def build_artwork_plan(folder: str, profile: NEBProfile, selected_type: str, val
         keys = {item["key"] for item in profile.fields(type_name)}
         if reuse_shared_art and "episode" in keys and not wanted_episodes:
             raise NEBError("Enter the episode numbers or range to receive the shared artwork, such as 1-12.")
+        if reuse_shared_seasons and "season" in keys and not wanted_seasons:
+            raise NEBError("Enter the season numbers or range to receive the shared artwork, such as 1-5.")
         subjects = {}
         sources = []
         for raw_source in files:
@@ -351,11 +363,13 @@ def build_artwork_plan(folder: str, profile: NEBProfile, selected_type: str, val
             if "episode" in keys and source.values.get("episode_range") and not reuse_shared_art:
                 problems[id(source.row)] = "Needs input: source filenames contain an episode range. Enable 'Reuse shared artwork for selected episodes' and enter the episodes to receive copies."
                 continue
-            # Explicit reuse treats source episode labels as template labels, not filters.
+            # Reuse is opt-in; each axis expands only when its own checkbox is enabled.
+            expanded = [source]
+            if reuse_shared_seasons and "season" in keys:
+                expanded = [replace(source, values={**source.values, "season": str(season), "season_from_directory": False}) for season in sorted(wanted_seasons)]
             if reuse_shared_art and "episode" in keys:
-                sources.extend(replace(source, values={**source.values, "episode": str(episode)}) for episode in sorted(wanted_episodes))
-            else:
-                sources.append(source)
+                expanded = [replace(item, values={**item.values, "episode": str(episode)}) for item in expanded for episode in sorted(wanted_episodes)]
+            sources.extend(expanded)
         for source in sources:
             subject = {key: str(values.get(key, "")).strip() for key in keys}
             subject["language"] = values.get("language", "English")
@@ -369,19 +383,20 @@ def build_artwork_plan(folder: str, profile: NEBProfile, selected_type: str, val
                 continue
             for key in ("season", "episode", "year"):
                 original = source.values.get(key, "")
-                if key == "season" and subject.get(key) and source.values.get("season_from_directory"):
+                if key == "season" and len(wanted_seasons) == 1 and source.values.get("season_from_directory"):
                     original = ""
                 if key not in keys:
                     continue
-                if key == "episode":
-                    if not original and len(wanted_episodes) > 1:
-                        problems[id(source.row)] = "Needs input: source artwork has no episode number. Enable 'Reuse shared artwork for selected episodes' to copy it to every selected episode, or choose numbered episode artwork."
+                if key in {"season", "episode"}:
+                    wanted = wanted_seasons if key == "season" else wanted_episodes
+                    if not original and len(wanted) > 1:
+                        problems[id(source.row)] = f"Needs input: source artwork has no {key} number. Enable 'Reuse shared artwork for selected {key}s' to copy it to every selected {key}, or choose numbered {key} artwork."
                         subject = None
                         break
-                    if wanted_episodes and original and int(original) not in wanted_episodes:
+                    if wanted and original and int(original) not in wanted:
                         subject = None
                         break
-                    subject[key] = original or (str(next(iter(wanted_episodes))) if len(wanted_episodes) == 1 else "")
+                    subject[key] = original or (str(next(iter(wanted))) if len(wanted) == 1 else "")
                 elif original:
                     if subject[key] and subject[key].lstrip("sS").isdigit() and int(subject[key].lstrip("sS")) != int(original):
                         subject = None
@@ -409,19 +424,22 @@ def build_artwork_plan(folder: str, profile: NEBProfile, selected_type: str, val
             subjects.setdefault(signature, {"values": subject, "files": []})["files"].append(source)
         if not subjects and problems:
             raise NEBError(next(iter(problems.values())))
-        # Explicit episode ranges also expose requirements for episodes absent from the download.
-        if "episode" in keys and wanted_episodes and subjects:
-            for subject in list(subjects.values()):
-                for episode in wanted_episodes:
-                    fields = {**subject["values"], "episode": str(episode)}
-                    subjects.setdefault(tuple(sorted(fields.items())), {"values": fields, "files": []})
+        # Also expose missing requirements for selected seasons/episodes without sources.
+        for key, wanted in (("season", wanted_seasons), ("episode", wanted_episodes)):
+            if key in keys and wanted and subjects:
+                for subject in list(subjects.values()):
+                    for number in sorted(wanted):
+                        fields = {**subject["values"], key: str(number)}
+                        subjects.setdefault(tuple(sorted(fields.items())), {"values": fields, "files": []})
         for subject in subjects.values():
             fields, candidates = subject["values"], subject["files"]
             if group_output and len(types) > 1:
                 destination = "Series" if type_name == "Series" else f"Season {int(fields['season']):02d}"
             elif group_output and "episode" in keys:
-                season = f"s{int(fields['season']):02d}_" if fields.get("season") else f"s{fields['year']}_" if fields.get("year") else ""
-                destination = f"{season}e{int(fields['episode']):02d}"
+                season = f"s{int(fields['season']):02d}" if fields.get("season") else f"s{fields['year']}" if fields.get("year") else ""
+                destination = str(PurePosixPath(season) / f"e{int(fields['episode']):02d}")
+            elif group_output and "season" in keys:
+                destination = f"s{int(fields['season']):02d}"
             else:
                 destination = ""
             variants = definition["variants"] if required_only else definition["sizes"]

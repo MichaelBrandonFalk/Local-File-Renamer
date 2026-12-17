@@ -56,6 +56,7 @@ class NEBArtworkDialog(tk.Toplevel):
         self.required_only = tk.BooleanVar(value=True)
         self.group_output = tk.BooleanVar(value=True)
         self.reuse_shared_art = tk.BooleanVar(value=False)
+        self.reuse_shared_seasons = tk.BooleanVar(value=False)
         self.profile_status = tk.StringVar(value="Bundled or cached NEB Standard; live verification pending")
         self.values = {}
         body = ttk.Frame(self, style="App.TFrame", padding=20)
@@ -81,7 +82,7 @@ class NEBArtworkDialog(tk.Toplevel):
         options.grid(row=5, column=0, columnspan=3, sticky=tk.EW, pady=(14, 12))
         ttk.Checkbutton(options, text="Include subfolders", variable=self.recursive).pack(side=tk.LEFT)
         ttk.Checkbutton(options, text="Required art only", variable=self.required_only).pack(side=tk.LEFT, padx=(14, 0))
-        ttk.Checkbutton(options, text="Group by type / episode", variable=self.group_output).pack(side=tk.LEFT, padx=(14, 0))
+        ttk.Checkbutton(options, text="Group by type / season / episode", variable=self.group_output).pack(side=tk.LEFT, padx=(14, 0))
         ttk.Label(body, text="Output folder", style="Status.TLabel").grid(row=6, column=0, sticky=tk.W, padx=(0, 12))
         ttk.Entry(body, textvariable=self.output).grid(row=6, column=1, sticky=tk.EW)
         ttk.Button(body, text="Browse", command=lambda: self.browse(self.output), style="Secondary.TButton").grid(row=6, column=2, padx=(10, 0))
@@ -129,7 +130,7 @@ class NEBArtworkDialog(tk.Toplevel):
             key = definition["key"]
             initial = "English" if key == "language" else ""
             variable = self.values.setdefault(key, tk.StringVar(value=initial))
-            label = "Title override" if key == "title" else "Episode(s)" if key == "episode" else definition["label"]
+            label = "Title override" if key == "title" else "Episode(s)" if key == "episode" else "Season(s)" if key == "season" else definition["label"]
             row, column = index // 2, (index % 2) * 2
             ttk.Label(self.fields, text=label, style="Status.TLabel").grid(row=row, column=column, sticky=tk.W, padx=(0 if column == 0 else 20, 10), pady=6)
             if definition["type"] == "select":
@@ -139,8 +140,11 @@ class NEBArtworkDialog(tk.Toplevel):
             else:
                 control = ttk.Entry(self.fields, textvariable=variable, width=15)
             control.grid(row=row, column=column + 1, sticky=tk.EW, pady=6)
-        if any(definition["key"] == "episode" for definition in definitions):
-            ttk.Checkbutton(self.fields, text="Reuse shared artwork for selected episodes", variable=self.reuse_shared_art).grid(row=(len(definitions) + 1) // 2, column=0, columnspan=4, sticky=tk.W, pady=(8, 0))
+        option_row = (len(definitions) + 1) // 2
+        for key, variable in (("episode", self.reuse_shared_art), ("season", self.reuse_shared_seasons)):
+            if any(definition["key"] == key for definition in definitions):
+                ttk.Checkbutton(self.fields, text=f"Reuse shared artwork for selected {key}s", variable=variable).grid(row=option_row, column=0, columnspan=4, sticky=tk.W, pady=(8, 0))
+                option_row += 1
 
     def busy(self, value):
         pending = list(self.body.winfo_children())
@@ -173,12 +177,13 @@ class NEBArtworkDialog(tk.Toplevel):
         values = {key: variable.get().strip() for key, variable in self.values.items()}
         recursive, required, grouped = self.recursive.get(), self.required_only.get(), self.group_output.get()
         reuse_shared = self.reuse_shared_art.get()
+        reuse_seasons = self.reuse_shared_seasons.get()
         self.busy(True)
         self.profile_status.set("Verifying NEB defaults and matching source artwork...")
 
         def build():
             profile = fetch_current_profile()
-            return build_artwork_plan(folder, profile, selected, values, recursive=recursive, required_only=required, group_output=grouped, reuse_shared_art=reuse_shared)
+            return build_artwork_plan(folder, profile, selected, values, recursive=recursive, required_only=required, group_output=grouped, reuse_shared_art=reuse_shared, reuse_shared_seasons=reuse_seasons)
 
         def complete(plan):
             self.parent.accept_neb_plan(plan, output)
